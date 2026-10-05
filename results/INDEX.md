@@ -16,7 +16,7 @@
 
 ## 02_sensitivity — 파라미터 민감도 분석 (3알고리즘 공통 5개 지표)
 
-한 번에 파라미터 1개만 변화시키고 나머지는 기준값 고정(one-at-a-time), mean ± std(n=10시드) 에러바 포함.
+한 번에 파라미터 1개만 변화시키고 나머지는 기준값 고정(one-at-a-time), mean ± std(n=10시드) 에러바 포함. 기준값은 각 파라미터 격자의 첫 값(cell_size=0.5, speed=0.1, num_nodes=10)이며, 01_main_comparison의 대표 조합(1.0 / 0.3 / 30)과 다르다.
 
 | 파일명 | 무엇을 보여주는지 | 생성 단계 / 스크립트 |
 |---|---|---|
@@ -61,9 +61,22 @@
 |---|---|---|
 | results.csv | 27개 파라미터 조합(cell_size×speed×num_nodes) × 3알고리즘 = 81행, 지표별 mean/std 집계 (n=10시드) | 확장 1단계 (run_experiment.py aggregate_repeats) |
 | results_raw.csv | 위 81개 조합 × 10시드 = 810행, 시드별 개별 실행 원본 결과 (집계 전) | 〃 |
+| single_run_seed42.csv | 기본 설정(num_nodes=20), seed=42로 baseline/improved를 1회씩 실행한 지표 2행 (중간보고서 표 5 출처) | single_run.py |
+
+## 06_report_figures — 중간보고서 그림·수치 재현
+
+`report_figures.py`가 `05_raw_data/results.csv`와 `single_run_seed42.csv`를 읽어 생성한다. 보고서 그림 1·4·8은 설명용 개념도, 그림 2는 `visualize_topology.py` 출력이라 이 폴더의 대상이 아니다.
+
+| 파일명 | 무엇을 보여주는지 | 생성 스크립트 |
+|---|---|---|
+| fig3_single_run.png | 보고서 그림 3: 기본 설정(num_nodes=20), seed=42 단일 실행 Baseline vs 개선기법 5개 지표 | report_figures.py |
+| fig5_repeated.png | 그림 5: 대표 조합(cell_size=1.0, speed=0.3, num_nodes=30) 10시드 평균±표준편차 | 〃 |
+| fig6_sensitivity.png | 그림 6: 셀 크기·이동 속도별 핑퐁/콜 드랍/세션 재설정 민감도 (2×3, 고정 파라미터는 축 라벨에 표기) | 〃 |
+| fig7_tradeoff.png | 그림 7: 27개 조합의 핑퐁–콜 드랍 산점도 | 〃 |
+| report_numbers.txt | 본문에 인용된 수치(감소율, 슬라이스 값, 27개 조합 통계, 오버헤드 불변성)를 CSV에서 다시 계산한 목록 | 〃 |
 
 ## 참고
 
-- 전체 재생성 순서: `run_experiment.py` → `bar_chart_snapshot.py` / `statistical_test.py` / `scalability_benchmark.py` / `visualize_topology.py` (뒤 4개는 순서 무관, 단 `results/05_raw_data/results.csv`가 먼저 있어야 함)
+- 전체 재생성 순서: `run_experiment.py` → `bar_chart_snapshot.py` / `statistical_test.py` / `scalability_benchmark.py` / `visualize_topology.py` (뒤 4개는 순서 무관, 단 `results/05_raw_data/results.csv`가 먼저 있어야 함). `single_run.py`는 독립 실행. `report_figures.py`는 `results.csv`와 `single_run_seed42.csv`가 있어야 한다.
 - 실시간으로 훑어보려면 `streamlit run dashboard.py` — 이 인덱스와 동일한 5개 구획(01~05)을 탭으로 그대로 매핑해뒀다.
 - 예상과 다르거나 보고서에 쓸 만한 발견은 프로젝트 루트의 `FINDINGS.md`에 별도 기록되어 있다.

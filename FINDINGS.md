@@ -11,6 +11,20 @@
 
 ---
 
+## [중간보고서 점검, 2026-10-06] 보고서·코드 교차검증에서 확인된 정정 사항
+
+- **관찰된 현상**: 중간보고서를 코드(`baseline.py`, `improved.py`, `metrics.py`, `run_experiment.py`)와 `results.csv`, `single_run_seed42.csv`, `statistical_test_results.csv`로 대조한 결과 아래가 확인되었다.
+  1. [6단계] 핑퐁 감소율은 0.0526 → 0.0208이므로 약 58%가 아니라 **60.4%**(76/192)다(아래 해당 항목 정정).
+  2. [중간보고서 준비] 항목의 LU 횟수는 num_nodes=30에서 600/300이 아니라 **570/270**이다. 단말기당 LU는 baseline 19회(t=10,20,...,190), improved 9회(t=20,...,180)이며, num_nodes=20에서 380/180인 `single_run_seed42.csv`와 일치한다. 차이 300은 그대로다.
+  3. **Baseline도 임계값(ho_threshold=5.0)을 쓴다.** "Baseline=임계값 없는 즉시 전환"이 아니라 "임계값 5.0 즉시 전환"이다. improved와의 차이는 **타이머(3 timestep)와 LU 주기(10 vs 20)** 두 가지뿐이다.
+  4. 27개 파라미터 조합(각 10시드 평균) 전체에서 improved는 baseline 대비 핑퐁이 모든 조합에서 같거나 낮고(평균 0.0795 → 0.0068, 약 91% 감소), 콜 드랍은 모든 조합에서 같거나 높지만 증가폭은 평균 0.003(최대 0.012)에 그친다. 콜 드랍은 알고리즘보다 **cell_size가 지배**한다(0.5에서 약 0, 1.0에서 약 0.05, 1.5에서 약 0.29).
+  5. `single_run_seed42.csv`에서 Domain 전환 HO 수와 session_reset_count가 정확히 일치한다(baseline 11=11, improved 4=4). 대표 조합 쌍체 t-검정(baseline_vs_improved)에서 call_drop_approx도 p=0.024로 유의하나 차이(0.0062)는 작다.
+  6. 파라미터 스윕(대표 슬라이스, 단말기 30개)에서 세션 재설정 횟수는 이동 속도가 빠를수록 늘고 개선기법의 감소량도 커진다(speed 0.1/0.3/0.6: baseline 1.4/20.1/68.9, improved 1.3/11.4/35.7, 감소율 약 7/43/48%). 셀 크기가 클수록 재설정은 줄고(baseline 40.9/20.1/10.5, improved 24.7/11.4/7.5) 개선기법의 감소율은 약 40/43/29%다. 콜 드랍 격차(improved − baseline)는 speed 0.1/0.3/0.6에서 0/0.006/0.010으로 속도와 함께 커진다.
+  7. signaling_overhead는 num_nodes가 같으면 (cell_size, speed) 9개 조합 전체에서 값이 동일하다(num_nodes=30: baseline 7910, improved 7610).
+  8. 보고서 그림 3·5·6·7과 본문 수치는 `report_figures.py`로 재현된다(`results/06_report_figures/`). 그림 5와 7은 보고서에 쓴 이미지와 픽셀 단위로 동일함을 확인했다.
+- **원인 분석**: 단계별로 기록하며 쌓은 문서라 초기 서술("즉시 전환", 58%, 600/300)이 이후 코드·데이터 확인 결과와 달라졌다. 콜 드랍의 cell_size 의존은 신호세기 식(`100 − 10×거리`)이 거리에만 의존해, 셀이 클수록 서빙 셀 중심에서 멀어지는 시간이 늘어 기준값(60) 미만이 되기 때문으로 해석된다.
+- **보고서 활용 방향**: improved의 시그널링 오버헤드 절감(300)은 LU 주기 설정 차이이지 HO 로직의 효과가 아니라는 점, 핑퐁·세션 재설정 감소가 개선기법의 실질적 이득이라는 점을 구분해서 서술한다.
+
 ## [결과 폴더 정리, 2026-09-28] bar_chart_snapshot.py가 스키마 변경 이후 조용히 깨진 상태로 방치되어 있었음
 
 - **관찰된 현상**: `results/`를 5개 하위 폴더로 재정리하며 각 스크립트의 저장 경로를 점검하던 중, `bar_chart_snapshot.py`가 [확장 1단계]에서 `results.csv`를 "지표 원값" 스키마에서 "`{metric}_mean`/`{metric}_std`" 집계 스키마로 바꾼 뒤로 한 번도 갱신되지 않은 채 남아있었다는 것을 발견했다. 옛 스키마 기준으로 `row[metric]`을 직접 읽고 있어서, 재실행하면 `KeyError`로 즉시 실패하는 상태였다(다행히 정리 시점까지 재실행된 적이 없어 겉으로는 멀쩡해 보였다). 또한 `results/` 루트에는 6단계 시절의 단일 시드·단일 조합(num_nodes=20) 그래프 6개가 이후 스윕/반복실험 버전과 이름만 다르게 중복 존재하고 있었다.
@@ -22,6 +36,12 @@
 - **관찰된 현상**: cell_size=1.0, speed=0.3, num_nodes=30 조합(10시드, 시드별로 baseline/improved/ai가 동일한 이동 궤적을 공유하므로 쌍체(paired) t-검정 적용)에서, baseline_vs_improved와 baseline_vs_ai는 5개 지표(signaling_overhead, ping_pong_ratio, call_drop_approx, session_reset_count, session_continuity_rate) 전부 p<0.05로 유의했다. 반면 improved_vs_ai는 signaling_overhead(p<0.0001)와 ping_pong_ratio(p=0.0006)만 유의했고, call_drop_approx(p=0.343), session_reset_count(p=0.051), session_continuity_rate(p=0.051)는 유의하지 않았다. session_reset_count의 경우 시드별 값이 거의 동일해(예: improved=[6,7,8,9,9,9,13,14,17,22] vs ai=[6,8,8,9,9,10,13,14,19,24]) scipy가 "정밀도 손실" 경고를 낼 정도였다.
 - **원인 분석**: improved와 ai는 예측 방향이 아닌 일반적인 상황에서는 완전히 같은 히스테리시스+타이머(ho_threshold=5.0, ho_timer=3) 로직을 쓴다. ai가 다른 점은 마르코프 예측이 걸린 특정 방향에서만 임계값/타이머를 낮추는 것뿐이라, 이는 셀 단위 HO 빈도(ping_pong_ratio)와 그로 인한 페이징 비용(signaling_overhead)에는 크게 영향을 주지만, "도메인 경계를 넘는 HO"라는 더 드문 부분집합 사건(session_reset_count)과 그로부터 파생된 call_drop_approx에는 표본 10개로는 통계적으로 구분할 만큼 일관된 차이를 만들지 못한 것으로 보인다.
 - **보고서 활용 방향**: "ai 기법의 이득(오버헤드 절감)과 손실(핑퐁 증가)은 통계적으로 확실하지만, 세션 연속성/콜 드랍 측면에서 improved 대비 손해를 본다고 단정할 근거는 이 표본 크기에서는 부족하다"는 신중한 결론으로 제시. 표본을 늘리면(예: 30~50시드) session_reset_count의 유의성이 더 뚜렷해질 수 있다는 한계도 함께 언급하면 좋다.
+
+## [중간보고서 준비, 2026-10-06] baseline vs improved의 signaling_overhead 차이는 완전히 결정론적(t=inf)
+
+- **관찰된 현상**: 대표 조합(cell_size=1.0, speed=0.3, num_nodes=30)에서 `statistical_test.py`를 실행하면 `signaling_overhead`의 baseline_vs_improved 비교가 `t_statistic=inf`, `p_value=0.0`으로 나온다(scipy의 "정밀도 손실" 경고 동반). 원시 데이터(`results_raw.csv`)를 시드별로 직접 비교해보면 baseline이 improved보다 정확히 300만큼 큰 값을 10개 시드 전부에서 예외 없이 보인다(예: 7595 vs 7295, 8545 vs 8245, ...).
+- **원인 분석**: `signaling_overhead = lu_count + paging_messages`인데, baseline/improved는 같은 시드에서 완전히 동일한 이동 궤적을 공유하고 페이징도 동일한 rng 호출 순서로 트리거되므로 `paging_count`가 두 알고리즘 간에 항상 같다. 반면 `lu_count`는 이동과 무관하게 고정 주기(`lu_period=10` vs `improved_lu_period=20`)로만 결정되는 값이라 `num_steps=200`, `num_nodes=30`에서 항상 baseline=570(단말기당 19회), improved=270(단말기당 9회)으로 계산되어 차이가 시드와 무관하게 정확히 300이 된다. 쌍체 t-검정은 차이값의 분산으로 나누는데 분산이 0이라 t가 무한대로 발산한 것 — 버그가 아니라 두 LU 주기 설정값 차이가 그대로 드러난 것이다.
+- **보고서 활용 방향**: "signaling_overhead 격차의 상당 부분은 확률적 효과가 아니라 LU 주기 설정(improved의 `lu_period`가 baseline의 2배)이라는 결정론적 설계 차이에서 온다"는 점을 밝히면, improved의 오버헤드 개선 효과를 과대해석하지 않는 균형 잡힌 서술이 된다. t=inf/p=0은 통계적으로 "완벽하게 유의함"이 아니라 표본에 분산이 전혀 없다는 뜻이라는 점도 함께 짚어두면 좋다.
 
 ## [확장 3단계] 1차 마르코프(방향성 포함) 예측기: waypoint/manhattan에서 개선되지만 폭이 작고, random_walk는 아예 무변화
 
@@ -39,7 +59,7 @@
 
 ## [확장 2단계] cell_size×speed 히트맵: ai의 signaling_overhead가 속도가 빠를수록 오히려 낮아짐 (직관과 반대)
 
-- **관찰된 현상**: num_nodes=10 고정, ai 알고리즘의 signaling_overhead를 cell_size×speed 히트맵으로 그려보니(`results/heatmap_signaling_overhead.png`), speed=0.1일 때 약 2535, speed=0.3일 때 약 2242, speed=0.6일 때 약 2001로 **속도가 빠를수록 오버헤드가 낮아지는** 경향이 뚜렷하다. cell_size 축으로는 뚜렷한 경향이 없다.
+- **관찰된 현상**: num_nodes=10 고정, ai 알고리즘의 signaling_overhead를 cell_size×speed 히트맵으로 그려보니(`results/03_special_analysis/heatmap_signaling_overhead.png`), speed=0.1일 때 약 2535, speed=0.3일 때 약 2242, speed=0.6일 때 약 2001로 **속도가 빠를수록 오버헤드가 낮아지는** 경향이 뚜렷하다. cell_size 축으로는 뚜렷한 경향이 없다.
 - **원인 분석**: signaling_overhead는 LU 횟수(속도와 무관하게 고정 주기)와 페이징 메시지 수의 합인데, ai의 페이징 비용은 `MarkovPredictor`에 예측 이력이 있는지에 좌우된다. 저속 구간은 HO 자체가 드물게 일어나 전이 이력이 잘 쌓이지 않고, 그 결과 페이징 시점에 예측이 없어(cold start) 전체 셀 페이징(25개)으로 자주 폴백한다. 반대로 고속 구간은 HO가 자주 발생해 전이 이력이 빨리 쌓이고, 페이징 범위가 예측 셀+이웃(보통 3~7개)으로 축소되는 비율이 높아져 총 오버헤드가 더 낮게 나온다.
 - **보고서 활용 방향**: "AI 기법은 이동이 활발할수록(전이 데이터가 많을수록) 오히려 효율이 좋아진다"는, 일반적 직관(빠른 이동=더 많은 시그널링)과 반대되는 결론으로 제시 가능. 동시에 "예측 기반 기법은 콜드스타트 구간에서 불리하다"는 한계점 논의로 연결하기 좋다 (예: warm-up 기간을 지표 계산에서 제외하는 실험 설계 제안).
 
@@ -55,12 +75,12 @@
 
 - **관찰된 현상**: cell_size=0.5, num_nodes=10 고정, speed만 0.1 / 0.3 / 0.6으로 스윕한 결과, ping_pong_ratio가 speed=0.1·0.3에서는 baseline만 0(0.1) 또는 0.073(0.3)이고 improved·ai는 둘 다 0.0으로 동일했다. 그런데 speed=0.6에서는 baseline 0.122 > ai 0.070 > improved 0.027 순으로 벌어졌다. 즉 [6단계]에서 관찰한 "ai가 improved보다 핑퐁이 높다"는 결과는 고속 이동 구간에서만 나타나고, 저·중속에서는 ai도 improved와 동일하게 핑퐁을 완전히 억제한다.
 - **원인 분석**: 저속에서는 신호세기가 완만하게 변해 예측 방향으로 낮춘 히스테리시스(ho_threshold_predicted=2.5, ho_timer_predicted=1)가 걸리더라도 조건을 만족하는 순간 자체가 드물어 ai와 improved가 사실상 같게 행동한다. 반면 speed=0.6처럼 셀 경계를 빠르게 넘나들 때는 완화된 타이머(1 timestep)가 실질적으로 "거의 즉시 전환"으로 작동해 baseline에 가까운 핑퐁 패턴이 재현된다. HO 발생 횟수도 speed=0.6에서 ai가 171회로 baseline(329)과 improved(149) 사이에 위치해 같은 경향을 보인다.
-- **보고서 활용 방향**: "ai 기법의 핑퐁 트레이드오프는 이동 속도에 비례해 커진다"는 조건부 결론으로 제시할 수 있다. 즉 저속 환경에서는 ai가 improved의 안정성과 더 낮은 오버헤드를 동시에 얻는 반면, 고속 환경에서는 오버헤드 이득과 핑퐁 증가 사이의 트레이드오프가 뚜렷해진다는 점을 speed 스윕 그래프(`results/ping_pong_ratio_vs_speed.png`)로 함께 보여주면 좋다.
+- **보고서 활용 방향**: **(폐기됨 — [확장 1단계]에서 정정)** "ai 기법의 핑퐁 트레이드오프는 이동 속도에 비례해 커진다"는 조건부 결론으로 제시할 수 있다. 즉 저속 환경에서는 ai가 improved의 안정성과 더 낮은 오버헤드를 동시에 얻는 반면, 고속 환경에서는 오버헤드 이득과 핑퐁 증가 사이의 트레이드오프가 뚜렷해진다는 점을 speed 스윕 그래프(`results/02_sensitivity/ping_pong_ratio_vs_speed.png`)로 함께 보여주면 좋다.
 
 ## [6단계] improved 기법: 핑퐁 HO 대폭 감소, 콜 드랍은 소폭 상승 (트레이드오프)
 
-- **관찰된 현상**: 조건(5x5 셀, Domain 2개, 단말기 20개, Random Walk, 200 timestep, seed=42)에서 improved(히스테리시스+타이머)는 baseline 대비 ping_pong_ratio가 0.0526 → 0.0208로 약 58% 감소했다. 대신 call_drop_approx는 0.0145 → 0.0215로 소폭 상승했다.
-- **원인 분석**: 히스테리시스+타이머는 이웃 셀이 더 강하다는 조건이 일정 시간(ho_timer) 연속으로 유지되어야만 전환을 허용하므로, 신호가 잠깐 흔들리는 경계 지점에서의 불필요한 왕복 전환(핑퐁)을 억제한다. 다만 전환을 의도적으로 지연시키는 대가로, 실제로는 더 강한 셀이 존재하는데도 타이머가 채워질 때까지 약한 신호(현재 셀)에 머무는 시간이 늘어나 콜 드랍 근사치가 약간 증가한다.
+- **관찰된 현상**: 조건(5x5 셀, Domain 2개, 단말기 20개, Random Walk, 200 timestep, seed=42)에서 improved(baseline과 같은 임계값 5.0 + 타이머 3 timestep)는 baseline(임계값 즉시 전환) 대비 ping_pong_ratio가 0.0526 → 0.0208로 약 60%(60.4%) 감소했다. 대신 call_drop_approx는 0.0145 → 0.0215로 소폭 상승했다.
+- **원인 분석**: improved는 baseline과 같은 임계값(5.0) 조건이 일정 시간(ho_timer=3) 연속으로 유지되어야만 전환을 허용하므로, 신호가 잠깐 흔들리는 경계 지점에서의 불필요한 왕복 전환(핑퐁)을 억제한다. 다만 전환을 의도적으로 지연시키는 대가로, 실제로는 더 강한 셀이 존재하는데도 타이머가 채워질 때까지 약한 신호(현재 셀)에 머무는 시간이 늘어나 콜 드랍 근사치가 약간 증가한다.
 - **보고서 활용 방향**: "핑퐁 억제 vs 신호 품질" 사이의 전형적인 HO 파라미터 트레이드오프 사례로 제시. ho_timer 값을 스윕하며 핑퐁 감소율과 콜 드랍 상승률의 관계(민감도 곡선)를 보여주면 설득력 있는 분석이 된다.
 
 ## [6단계] AI 기법: signaling_overhead 최저치 달성, 그러나 ping_pong은 improved보다 높음

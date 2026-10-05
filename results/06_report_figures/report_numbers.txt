@@ -1,0 +1,40 @@
+[표 5] 단일 실행 (single_run_seed42.csv)
+  HO 횟수 76 -> 48 (36.8% 감소)
+  핑퐁 비율 0.0526 -> 0.0208 (60.4% 감소)
+  LU 380 -> 180, 페이징 188 / 188
+  오버헤드 5080 -> 4880 (차이 200, LU 차이 200)
+  콜 드랍 0.0145 -> 0.0215, 세션 재설정 11 -> 4
+[그림 5] 대표 조합 10시드 평균±표준편차
+  signaling_overhead: baseline 7910±389 / improved 7610±389
+  ping_pong_ratio: baseline 0.07554±0.0128 / improved 0±0
+  call_drop_approx: baseline 0.05892±0.0271 / improved 0.0651±0.0239
+  session_reset_count: baseline 20.1±8.09 / improved 11.4±5.06
+[그림 6] 민감도 (평균)
+  cell_size 스윕 signaling_overhead baseline: 0.5:7910, 1.0:7910, 1.5:7910
+  cell_size 스윕 signaling_overhead improved: 0.5:7610, 1.0:7610, 1.5:7610
+  cell_size 스윕 ping_pong_ratio baseline: 0.5:0.05111, 1.0:0.07554, 1.5:0.07606
+  cell_size 스윕 ping_pong_ratio improved: 0.5:0.003264, 1.0:0, 1.5:0.004919
+  cell_size 스윕 call_drop_approx baseline: 0.5:0.00025, 1.0:0.05892, 1.5:0.2842
+  cell_size 스윕 call_drop_approx improved: 0.5:0.0004, 1.0:0.0651, 1.5:0.2893
+  cell_size 스윕 session_reset_count baseline: 0.5:40.9, 1.0:20.1, 1.5:10.5
+  cell_size 스윕 session_reset_count improved: 0.5:24.7, 1.0:11.4, 1.5:7.5
+  speed 스윕 signaling_overhead baseline: 0.1:7910, 0.3:7910, 0.6:7910
+  speed 스윕 signaling_overhead improved: 0.1:7610, 0.3:7610, 0.6:7610
+  speed 스윕 ping_pong_ratio baseline: 0.1:0, 0.3:0.07554, 0.6:0.176
+  speed 스윕 ping_pong_ratio improved: 0.1:0, 0.3:0, 0.6:0.01703
+  speed 스윕 call_drop_approx baseline: 0.1:0.04402, 0.3:0.05892, 0.6:0.06445
+  speed 스윕 call_drop_approx improved: 0.1:0.04402, 0.3:0.0651, 0.6:0.0744
+  speed 스윕 session_reset_count baseline: 0.1:1.4, 0.3:20.1, 0.6:68.9
+  speed 스윕 session_reset_count improved: 0.1:1.3, 0.3:11.4, 0.6:35.7
+[그림 7] 27개 조합
+  핑퐁 개선>baseline 조합 수: 0
+  핑퐁 평균 0.0795 -> 0.0068 (91.4% 감소)
+  콜 드랍 차이 평균 0.0032, 최대 0.0121, 음수 조합 수 0
+  세션 재설정 감소 조합 수: 26 / 27
+  셀 크기별 콜 드랍 평균: {(0.5, 'baseline'): 0.0001, (0.5, 'improved'): 0.0004, (1.0, 'baseline'): 0.0543, (1.0, 'improved'): 0.0592, (1.5, 'baseline'): 0.2865, (1.5, 'improved'): 0.291}
+  오버헤드 baseline num_nodes=10: 최소 2660.0, 최대 2660.0
+  오버헤드 baseline num_nodes=30: 최소 7910.0, 최대 7910.0
+  오버헤드 baseline num_nodes=50: 최소 13342.5, 최대 13342.5
+  오버헤드 improved num_nodes=10: 최소 2560.0, 최대 2560.0
+  오버헤드 improved num_nodes=30: 최소 7610.0, 최대 7610.0
+  오버헤드 improved num_nodes=50: 최소 12842.5, 최대 12842.5
