@@ -75,6 +75,22 @@
 | fig7_tradeoff.png | 그림 7: 27개 조합의 핑퐁–콜 드랍 산점도 | 〃 |
 | report_numbers.txt | 본문에 인용된 수치(감소율, 슬라이스 값, 27개 조합 통계, 오버헤드 불변성)를 CSV에서 다시 계산한 목록 | 〃 |
 
+## 07_final — ai_v2 알고리즘 비교 + timesteps 스윕 + 30시드 확대 (D/E/F 단계)
+
+새 알고리즘 `simulator/ai_v2.py`(`AIv2Algorithm`)는 기존 ai의 두 가지 약점을 고치는 변형이다: (a) cold start 시 25셀 전체 대신 현재 셀+이웃만 페이징(warm start), (b) 예측 기반 HO 타이머(기본 2)로 핑퐁 억제, (c) 1차 마르코프 예측기를 선택 옵션으로 지원. 기존 `baseline.py`/`improved.py`/`ai_predictor.py`는 수정하지 않았다.
+
+| 파일명 | 무엇을 보여주는지 | 생성 단계 / 스크립트 |
+|---|---|---|
+| ai_v2_raw.csv | ai/ai_v2_warm/ai_v2_timer/ai_v2/ai_v2_o1 5종 x 3이동모델 x 시드42-51 원본(narrowed_ratio/cold_start_ratio 포함) | D단계 (run_ai_v2_comparison.py) |
+| ai_v2_summary.csv | 위 평균/표준편차 집계 | 〃 |
+| ai_v2_stats.csv | ai_v2 vs improved, ai_v2 vs ai 쌍체 t검정(분산0은 note=constant_diff) | 〃 |
+| timesteps_sweep.csv | improved/ai/ai_v2 x 3이동모델 x timesteps(200/500/1000) x 시드42-51, cold-start 가설 검증 + LU횟수 improved 대비 차이 | E단계 (run_timesteps_sweep.py) |
+| final30_raw.csv | baseline/improved/ai/ai_v2 x 3이동모델 x 시드42-71(30개) 원본 | F단계 (run_final30.py) |
+| final30_summary.csv | 위 평균/표준편차 집계 | 〃 |
+| final30_stats.csv | 4개 비교쌍 쌍체 t검정 + 부트스트랩 95% CI(10000회, 시드고정) + Bonferroni 보정 임계값/유의여부 | 〃 |
+
+재생성 순서: `run_ai_v2_comparison.py`(D) → `run_timesteps_sweep.py`(E, D의 `run_variant_single`을 import) → `run_final30.py`(F, 먼저 시드42-51이 `05_raw_data/final_raw.csv`와 일치하는지 자체 검증 후 진행). 세부 발견과 한계점은 `FINDINGS.md`의 "[최종 단계] D/E/F 발견" 참고.
+
 ## 참고
 
 - 전체 재생성 순서: `run_experiment.py` → `bar_chart_snapshot.py` / `statistical_test.py` / `scalability_benchmark.py` / `visualize_topology.py` (뒤 4개는 순서 무관, 단 `results/05_raw_data/results.csv`가 먼저 있어야 함). `single_run.py`는 독립 실행. `report_figures.py`는 `results.csv`와 `single_run_seed42.csv`가 있어야 한다.
