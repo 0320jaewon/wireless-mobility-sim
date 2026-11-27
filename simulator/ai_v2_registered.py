@@ -1,0 +1,31 @@
+from simulator.ai_v2 import AIv2Algorithm
+from simulator.paging_utils import RegisteredLocationMixin
+
+
+class AIv2RegisteredAlgorithm(RegisteredLocationMixin, AIv2Algorithm):
+    def __init__(self, *args, fallback="ring", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fallback = fallback
+        self.registered_cell = {}
+        self.last_registration_timestep = {}
+
+    def init_node(self, node):
+        super().init_node(node)
+        self._init_registered(node)
+
+    def step_lm(self, node, timestep):
+        happened = super().step_lm(node, timestep)
+        if happened:
+            self._update_registered(node, timestep)
+        return happened
+
+    def trigger_paging(self, node, topology, timestep):
+        node_id = node.node_id
+        registered = self.registered_cell[node_id]
+        context = self._context(node_id, registered)
+        predicted_cell = self.predictor.predict_next(node_id, context)
+        center = predicted_cell if predicted_cell is not None else registered
+
+        return self._page_with_ring_search(
+            node, topology, timestep, center, start_radius=1, fallback=self.fallback
+        )
