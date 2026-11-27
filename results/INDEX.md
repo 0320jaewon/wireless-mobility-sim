@@ -102,6 +102,18 @@ D단계 FINDINGS에서 "ai/ai_v2는 좁힌 paging 범위 안에 단말이 실제
 | verified_stats.csv | ai_verified/ai_v2_verified/ai_v2_o1_verified 각각 vs improved 쌍체 t검정 + 부트스트랩 95% CI(10000회) + Bonferroni 보정(final30_stats.csv와 동일 형식) | 〃 |
 | paging_radius_sweep.csv | ai_v2_verified의 paging 반경(0/예측 셀만, 1/기존, 2/2-ring, full/전체) x 3이동모델 x 시드42-71 x timesteps=200, paging_hit_ratio/overhead/재탐색횟수 | G-3단계 (run_paging_radius_sweep.py) |
 
+## H단계 — "네트워크가 아는 위치는 마지막 등록 셀뿐" 위치 모델 현실화
+
+G단계까지는 네 알고리즘(baseline/improved/ai/ai_v2) 모두 paging이 단말의 실제 현재 셀(`node.cell_id`)을 지연 없이 참조하는 **오라클 가정** 위에서 동작했다(H_design.md 진단 1~5 참고). H단계는 이 가정을 깨고, 네트워크가 아는 위치를 LU/호 처리 시점에만 갱신되는 `registered_cell`로 제한한 **"registered" 위치 모델**을 새 파일(`simulator/paging_utils.py` + `*_registered.py` 5종)로 추가한다. 설계 배경·진단·구현 중 판단 사항은 **[results/07_final/H_design.md](07_final/H_design.md)**, 실험 결과는 `FINDINGS.md`의 "[H단계] 위치 모델 현실화" 참고.
+
+| 파일명 | 무엇을 보여주는지 | 생성 단계 / 스크립트 |
+|---|---|---|
+| H_design.md | 진단(5개 질문) + registered 위치모델 설계안 + 구현 중 결정 사항 | H1단계 (문서만), H2단계에서 구현 결정 사항 추가 |
+| registered_raw.csv | baseline_registered/improved_registered/ai_registered/ai_v2_registered/ai_rollout_registered x 3이동모델 x LU주기(5/10/20/40/80) x 시드42-71(30개) 원본 | H2-B (run_h_registered_experiment.py) |
+| registered_summary.csv | 위 평균/표준편차 집계 + 오라클(baseline/improved/ai/ai_v2) 참조행(`location_model=oracle`, final30_summary.csv에서 가져옴) | 〃 |
+| registered_stats.csv | 같은 LU주기에서 improved_registered vs {ai_registered, ai_v2_registered, ai_rollout_registered} 쌍체 t검정 + 부트스트랩 95% CI(10000회) + Bonferroni | 〃 |
+| lu_sweep.csv | registered_summary.csv에서 LU-오버헤드 분석에 필요한 열만 추린 파생 뷰(재실행 아님) | 〃 |
+
 ## 참고
 
 - 전체 재생성 순서: `run_experiment.py` → `bar_chart_snapshot.py` / `statistical_test.py` / `scalability_benchmark.py` / `visualize_topology.py` (뒤 4개는 순서 무관, 단 `results/05_raw_data/results.csv`가 먼저 있어야 함). `single_run.py`는 독립 실행. `report_figures.py`는 `results.csv`와 `single_run_seed42.csv`가 있어야 한다.

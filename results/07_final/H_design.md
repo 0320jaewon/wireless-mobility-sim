@@ -1,5 +1,7 @@
 # H단계 1단계: 진단 + 설계안 (실험 실행 없음, 코드 수정 없음)
 
+> **H2단계 갱신(구현 완료)**: 아래 설계안은 H2단계에서 실제로 구현되었다 (`simulator/paging_utils.py`, `*_registered.py` 5종, `run_h_registered_experiment.py`). 구현 중 확정한 판단 사항은 문서 맨 아래 "구현 중 결정 사항(H2단계)" 참고. 실험 결과는 `FINDINGS.md`의 "[H단계] 위치 모델 현실화" 참고.
+
 ## 진단: 코드를 읽고 사실만 답함
 
 ### 1. paging 대상 셀을 정할 때 사용하는 단말 위치 정보 — 실제 현재 셀(`node.cell_id`)인가, 네트워크가 아는 마지막 등록 위치인가?
@@ -132,3 +134,21 @@ ai/ai_v2의 예측기 자체는 기존처럼 실제 HO 전이(오프라인 집�
 | 신규 실험 스크립트(LU 주기 스윕 포함) + 통계 | 2~3시간 |
 | 디버깅/엣지케이스(초기 timestep 등록 셀 없음 등) | 1시간 |
 | **합계** | **대략 6~9시간 (반나절~하루)** |
+
+---
+
+## 구현 중 결정 사항 (H2단계, 질문 없이 진행하며 내린 판단)
+
+사용자 수정사항 5·6에서 명시적으로 지시된 두 가지부터 확인:
+- **`registered_cell`은 HO만으로는 절대 갱신되지 않는다.** LU 성공 시점(`step_lm`이 `True`를 반환할 때)과 paging 성공 시점(모든 `trigger_paging` 호출은 확장 링/전체 폴백으로 결국 100% 성공하므로, 성공 직후 항상)에만 갱신된다. `simulator/paging_utils.py`의 `RegisteredLocationMixin._update_registered`가 유일한 갱신 경로다. 초기 등록은 `init_node`에서 `t=0`에 그 시점의 `node.cell_id`로 설정된다(`_init_registered`).
+- **예측기(마르코프)는 기존 그대로 실제 HO 전이로 학습된다** — `ai_registered`/`ai_v2_registered`/`ai_rollout_registered`는 `step_handover`를 오버라이드하지 않으므로(또는 `ai_rollout_registered`처럼 카운터만 얹어 오버라이드하므로) `self.predictor.update(...)` 호출은 그대로 `AIAlgorithm`/`AIv2Algorithm`의 코드가 실제 `node.cell_id` 기준으로 수행한다. **질의만** `trigger_paging`에서 `registered_cell`로 바뀐다. "네트워크가 이 모델을 오프라인으로 집계 학습했다"는 가정이 성립해야 이 설계가 말이 되며, 이 문서에 그 가정을 명시해둔다 — 온라인으로 실시간 학습한다면 학습 자체도 `registered_cell` 기준이어야 앞뒤가 맞다는 반론이 가능하다.
+
+그 외 코드 작성 중 직접 판단한 사항:
+1. **"확률이 높은 셀부터 확장 링으로 탐색한다"(수정사항 4)의 해석**: 셀을 확률 순으로 하나씩 개별 페이징하는 것이 아니라, k단계 롤아웃 분포에서 **확률이 가장 높은 단일 셀을 중심**으로 잡고 그 중심에서 기존과 동일한 반경1→2→full 링 확장을 수행하는 것으로 구현했다(`ai_rollout_registered.py`의 `trigger_paging`). "확장 링으로 탐색한다"는 표현이 "링 탐색 메커니즘 자체"를 가리킨다고 읽었다.
+2. **롤아웃 스텝 수 k의 상한**: `MAX_ROLLOUT_STEPS=20`으로 상한을 뒀다. LU 주기가 길고(예: 80) 해당 단말의 누적 HO 비율이 높으면 `elapsed × ho_rate`가 매우 커질 수 있는데, 상한 없이 두면 분포가 거의 균등분포로 퍼져 중심 선택이 무의미해지고 계산량도 불필요하게 늘어난다고 판단했다.
+3. **HO 비율(ho_rate)의 분모**: "그 단말의 지금까지 HO 비율"을 "등록 이후 경과"가 아니라 **시뮬레이션 시작부터 지금까지 누적된 HO 횟수 / 현재 timestep**(장기 평균 비율)으로 해석했다. "경과 timestep"(= 등록 이후 경과)과 "HO 비율"(= 전체 누적 비율)을 서로 다른 기준 구간으로 읽은 것 — 지시문의 "마지막 등록 후 경과 timestep × 그 단말의 지금까지 HO 비율"이라는 문구를 가장 자연스럽게 직역한 결과다.
+4. **롤아웃 분포에서 전이 이력이 없는 셀의 처리**: k단계를 굴리는 도중 특정 셀에 도달했는데 그 셀에서 나가는 전이 이력이 전혀 없으면, 그 확률 질량은 "그 자리에 머무른다"(흡수 상태)로 처리했다(`_rollout_distribution`). 질량을 버리면 분포 합이 1보다 작아지는 손실이 생기므로, "어디로 갈지 모르면 그 자리에 있다고 본다"는 보수적 기본값을 택했다.
+5. **`ai_registered`의 콜드스타트(예측 없음) 처리**: 오라클 `ai`(ai_predictor.py)의 콜드스타트가 원래 "전체 25셀 페이징"이었던 것을 그대로 계승해, `ai_registered`도 예측이 없으면 등록 셀 중심 링 탐색이 아니라 **즉시 전체 페이징**을 한다. 반면 `ai_v2_registered`/`ai_rollout_registered`는 각각 오라클 `ai_v2`의 warm-start, 그리고 명시적 지시(수정사항 4의 "이력이 없으면 등록 셀 중심 반경 1로 시작한다")를 따라 등록 셀 중심 반경1 링 탐색으로 시작한다. 이 비대칭을 의도적으로 유지한 이유는 ai_registered와 ai_v2_registered/ai_rollout_registered를 구분 짓는 특성(콜드스타트 처리 차이)이 오라클 버전에서도 핵심 차별점이었기 때문이다 — 둘을 같게 만들면 "registered" 세계에서 ai_registered와 ai_v2_registered의 차이가 사실상 사라진다.
+6. **`fallback="full"` 옵션은 구현만 해두고 2-B 본실험에서는 쓰지 않았다** — 수정사항 1이 "기본은 확장 링, full은 민감도분석용 옵션으로 남겨둔다"고 했으므로, `_page_with_ring_search(..., fallback="full")`로 호출 가능하지만 이번 2-B 실행은 전부 `fallback="ring"`(기본값)만 사용했다. `fallback="full"` 민감도 비교는 이번 범위에 포함하지 않았다(필요하면 후속 작업으로 분리).
+7. **`lu_sweep.csv`는 독립 실행이 아니라 `registered_summary.csv`에서 뽑아낸 파생 뷰**다 — 별도로 다시 시뮬레이션을 돌리지 않고, `registered_summary.csv`의 `location_model="registered"` 행 중 LU-오버헤드 분석에 필요한 열만 추려 정렬했다. 데이터는 동일하고 보기 편하게 재구성한 것뿐이다.
+8. **오라클 참조행(`registered_summary.csv`의 `location_model="oracle"` 행)은 재실행하지 않고 `final30_summary.csv`(F단계 산출물)에서 그대로 불러왔다** — baseline/improved/ai/ai_v2의 원래 LU 주기(10/20/20/20)를 `lu_period` 열에 표기했다. `lu_cost`/`paging_cost`/`first_try_hit_ratio`/`avg_rings_expanded`처럼 "등록 모델"에만 있는 개념은 오라클 행에서는 공란이다.
