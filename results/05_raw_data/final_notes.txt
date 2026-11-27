@@ -1,0 +1,9 @@
+ai 알고리즘 총 실행 수: 30
+prediction_accuracy == 0.0 인 경우 수: 0
+
+이동 모델별 집계:
+  random_walk: 0건 (HO 없어서 계산 안 됨: 0건, HO는 있었지만 정확도 0: 0건)
+  random_waypoint: 0건 (HO 없어서 계산 안 됨: 0건, HO는 있었지만 정확도 0: 0건)
+  manhattan_grid: 0건 (HO 없어서 계산 안 됨: 0건, HO는 있었지만 정확도 0: 0건)
+
+상세 목록 (mobility_model, seed, ho_count, prediction_accuracy, reason):

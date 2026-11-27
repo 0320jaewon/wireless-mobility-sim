@@ -1,0 +1,4 @@
+algorithm,n,lu_count_mean,lu_count_std,call_count_mean,call_count_std,paging_message_sum_mean,paging_message_sum_std,avg_paging_cells_per_call_mean,avg_paging_cells_per_call_std,narrowed_ratio_mean,narrowed_ratio_std,cold_start_ratio_mean,cold_start_ratio_std
+baseline,10,380,0.0,198.9,13.186272323055436,4972.5,329.65680807638586,25.0,0.0,,,,
+improved,10,180,0.0,198.9,13.186272323055436,4972.5,329.65680807638586,25.0,0.0,,,,
+ai,10,180,0.0,198.9,13.186272323055436,4441.9,282.53434402839514,22.36358607748072,1.195088629737288,0.13267244933424596,0.06098407035168588,0.8673275506657541,0.0609840703516859
