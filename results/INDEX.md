@@ -91,6 +91,17 @@
 
 재생성 순서: `run_ai_v2_comparison.py`(D) → `run_timesteps_sweep.py`(E, D의 `run_variant_single`을 import) → `run_final30.py`(F, 먼저 시드42-51이 `05_raw_data/final_raw.csv`와 일치하는지 자체 검증 후 진행). 세부 발견과 한계점은 `FINDINGS.md`의 "[최종 단계] D/E/F 발견" 참고.
 
+## G단계 — paging 적중 검증 + 반경 스윕
+
+D단계 FINDINGS에서 "ai/ai_v2는 좁힌 paging 범위 안에 단말이 실제로 있는지 검증하지 않아 절감이 부풀려졌을 수 있다"는 한계를 지적했다. G단계는 `simulator/ai_verified.py`(새 파일, `AIVerifiedAlgorithm`/`AIv2VerifiedAlgorithm`)로 실제 검증을 추가해 그 우려가 맞는지 확인한다. 검증 결과는 `FINDINGS.md`의 "[G단계] paging 검증" 참고.
+
+| 파일명 | 무엇을 보여주는지 | 생성 단계 / 스크립트 |
+|---|---|---|
+| verified_raw.csv | baseline/improved/ai_verified/ai_v2_verified/ai_v2_o1_verified x 3이동모델 x 시드42-71(30개) 원본(paging_hit_ratio/paging_miss_count 포함) | G-2단계 (run_verified_comparison.py) |
+| verified_summary.csv | 위 평균/표준편차 집계 | 〃 |
+| verified_stats.csv | ai_verified/ai_v2_verified/ai_v2_o1_verified 각각 vs improved 쌍체 t검정 + 부트스트랩 95% CI(10000회) + Bonferroni 보정(final30_stats.csv와 동일 형식) | 〃 |
+| paging_radius_sweep.csv | ai_v2_verified의 paging 반경(0/예측 셀만, 1/기존, 2/2-ring, full/전체) x 3이동모델 x 시드42-71 x timesteps=200, paging_hit_ratio/overhead/재탐색횟수 | G-3단계 (run_paging_radius_sweep.py) |
+
 ## 참고
 
 - 전체 재생성 순서: `run_experiment.py` → `bar_chart_snapshot.py` / `statistical_test.py` / `scalability_benchmark.py` / `visualize_topology.py` (뒤 4개는 순서 무관, 단 `results/05_raw_data/results.csv`가 먼저 있어야 함). `single_run.py`는 독립 실행. `report_figures.py`는 `results.csv`와 `single_run_seed42.csv`가 있어야 한다.
