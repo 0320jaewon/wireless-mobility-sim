@@ -47,6 +47,7 @@
 | mobility_ai_comparison.csv | random_walk/random_waypoint/manhattan_grid 3종 이동모델별 ai(0차 마르코프) 예측정확도·HO횟수·오버헤드 원본 데이터 | 7-1단계 |
 | predictor_order_comparison.csv | 0차 vs 1차(방향성 포함) 마르코프 예측기의 이동모델별 예측정확도 비교(5시드 평균) | 확장 3단계 (ai_predictor.py의 FirstOrderMarkovPredictor 추가) |
 | topology_visualization.png | 5x5 육각 셀 격자 + Domain 경계선 + 단말기 2개 이동 경로 + HO 발생 지점 다이어그램 | 토폴로지 시각화 요청 (visualize_topology.py) |
+| topology_visualization_large.png | 위와 동일 내용, 14cm 인쇄용 확대판(글꼴 大, 300dpi) | 마무리 단계 (make_topology_figure_large.py, visualize_topology.py 미수정) |
 
 ## 04_validation — 통계적 검증
 
@@ -54,6 +55,7 @@
 |---|---|---|
 | statistical_test_results.csv | baseline/improved/ai 쌍체(paired) t-검정 15건 (대표 조합, n=10시드): 지표별 평균/t통계량/p값/유의여부 | 확장 4단계 (statistical_test.py) |
 | scalability_benchmark.png | num_nodes 100/500/1000에서 3알고리즘 실행 시간(wall-clock) 벤치마크, 3회 평균 | 확장성 벤치마크 요청 (scalability_benchmark.py) |
+| scalability_benchmark.csv | 위와 동일 데이터를 CSV로(알고리즘, num_nodes, 평균 실행시간) | 마무리 단계 (scalability_csv.py, scalability_benchmark.py의 benchmark() 재사용) |
 
 ## 05_raw_data — 원본/집계 데이터
 
@@ -62,6 +64,14 @@
 | results.csv | 27개 파라미터 조합(cell_size×speed×num_nodes) × 3알고리즘 = 81행, 지표별 mean/std 집계 (n=10시드) | 확장 1단계 (run_experiment.py aggregate_repeats) |
 | results_raw.csv | 위 81개 조합 × 10시드 = 810행, 시드별 개별 실행 원본 결과 (집계 전) | 〃 |
 | single_run_seed42.csv | 기본 설정(num_nodes=20), seed=42로 baseline/improved를 1회씩 실행한 지표 2행 (중간보고서 표 5 출처) | single_run.py |
+| ablation_lu_raw.csv / ablation_lu.csv | LU 주기를 baseline(10)/improved(10,20)/ai(10,20)로 통일해 HO 로직과 LU 주기 효과를 분리(random_walk, 시드42-51) | ablation_experiment.py |
+| ablation_overhead.csv | baseline/improved/ai의 lu_count·통화횟수·페이징 메시지 합·통화당 평균 페이징 셀수·(ai만)narrowed_ratio/cold_start_ratio | 〃 |
+| design_sensitivity.csv | improved/ai의 ho_timer(1/3/5)×ho_threshold(2.5/5.0/7.5) 설계 파라미터 민감도(random_walk, 시드42-51) | robustness_experiment.py |
+| ho_log_baseline.csv / ho_log_improved.csv | seed=42에서 baseline 기준 HO 최다 단말기 1대의 timestep별 (현재 셀 신호, 최강 이웃 셀 신호, HO 발생 여부) | 〃 |
+| final_raw.csv / final_summary.csv | baseline/improved/ai x 3이동모델 x 시드42-51 원본/집계(D단계 이전 기준선, final30_*.csv로 30시드 확장됨) | final_experiment.py |
+| final_predictor_order.csv | ai의 0차 vs 1차 마르코프 예측기 비교(3이동모델 x 시드42-51) | 〃 |
+| final_stats.csv | baseline/improved/ai 쌍체 t검정(3이동모델별, 분산0은 constant_diff) | 〃 |
+| final_notes.txt | 예측 정확도가 계산되지 않거나 0으로 처리된 경우 집계 | 〃 |
 
 ## 06_report_figures — 중간보고서 그림·수치 재현
 
@@ -113,9 +123,11 @@ G단계까지는 네 알고리즘(baseline/improved/ai/ai_v2) 모두 paging이 �
 | registered_summary.csv | 위 평균/표준편차 집계 + 오라클(baseline/improved/ai/ai_v2) 참조행(`location_model=oracle`, final30_summary.csv에서 가져옴) | 〃 |
 | registered_stats.csv | 같은 LU주기에서 improved_registered vs {ai_registered, ai_v2_registered, ai_rollout_registered} 쌍체 t검정 + 부트스트랩 95% CI(10000회) + Bonferroni | 〃 |
 | lu_sweep.csv | registered_summary.csv에서 LU-오버헤드 분석에 필요한 열만 추린 파생 뷰(재실행 아님) | 〃 |
+| lu_sweep_ext.csv | LU 주기 160/320 추가 실행(baseline/improved/ai_v2/ai_rollout_registered, ai_registered 제외) + lu_sweep.csv와 합쳐 전체 구간 최적 LU 탐색 | 마무리 단계 (run_h_lu_extend.py) |
 
 ## 참고
 
-- 전체 재생성 순서: `run_experiment.py` → `bar_chart_snapshot.py` / `statistical_test.py` / `scalability_benchmark.py` / `visualize_topology.py` (뒤 4개는 순서 무관, 단 `results/05_raw_data/results.csv`가 먼저 있어야 함). `single_run.py`는 독립 실행. `report_figures.py`는 `results.csv`와 `single_run_seed42.csv`가 있어야 한다.
-- 실시간으로 훑어보려면 `streamlit run dashboard.py` — 이 인덱스와 동일한 5개 구획(01~05)을 탭으로 그대로 매핑해뒀다.
+- **전체 재생성**: `bash run_all.sh`가 올바른 순서(의존관계 포함)로 전부 실행한다. 스크립트별 소요시간 추정은 **[README.md](../README.md)**의 "전체 재생성" 표 참고(합계 대략 5~6분).
+- 개별로 실행할 경우 순서: `run_experiment.py` → `single_run.py` → `bar_chart_snapshot.py`/`statistical_test.py`(1 필요) → `report_figures.py`(1·2 필요) → `final_experiment.py` → `run_final30.py`(final_experiment.py의 final_raw.csv 필요) → `run_h_registered_experiment.py`(run_final30.py의 final30_summary.csv 필요) → `run_h_lu_extend.py`(run_h_registered_experiment.py의 lu_sweep.csv 필요). 나머지(scalability_*, visualize_topology*, ablation/robustness_experiment, run_ai_v2_comparison, run_timesteps_sweep, run_verified_comparison, run_paging_radius_sweep)는 순서 무관.
+- 실시간으로 훑어보려면 `streamlit run dashboard.py` — 01~05 구획을 탭으로 매핑해뒀다(06~07은 미포함).
 - 예상과 다르거나 보고서에 쓸 만한 발견은 프로젝트 루트의 `FINDINGS.md`에 별도 기록되어 있다.
